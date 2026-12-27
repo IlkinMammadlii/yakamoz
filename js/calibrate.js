@@ -15,7 +15,7 @@ export function pulseBuffer(ctx) {
 
 // Resolves with the delay in ms, or undefined when cancelled. It never refuses the player: unclear
 // taps end at the usual value for this way of listening, and `skip` offers that value at once.
-export function calibrate(ctx, name, usual, skip) {
+export function calibrate(ctx, { name, guess: usual, most }, skip) {
   const player = new SongPlayer(ctx), buffer = pulseBuffer(ctx); let raf = 0, taps = [], stage = 'idle', ms = 0, began = 0, last = 0, woke = 0;
   const loop = () => { raf = requestAnimationFrame(loop); if (player.playing) { player.tick(); if (stage === 'check') { paint(); if (ctx.state !== 'running' && performance.now() - woke > 1000) { woke = performance.now(); ctx.resume().catch(() => {}); } } } };
   let paint = () => {};
@@ -27,7 +27,7 @@ export function calibrate(ctx, name, usual, skip) {
       <p data-rough hidden>Your taps did not line up with the knock, so this is the usual value.</p>
       <p>Each light should touch the line exactly when you hear the knock. If not, move the slider.</p>
       <canvas id="check"></canvas>
-      <label class="field"><span>Sound delay: <output></output></span><input type="range" min="-60" max="600" step="1"></label>
+      <label class="field"><span>Sound delay: <output></output></span><input type="range" min="-60" max="${most * 1000}" step="1"></label>
       <div class="btns"><button class="btn main" data-ok>Save</button><button class="btn quiet" data-again>Tap again</button></div></div>`,
   (el, done) => {
     const pad = $('.pads', el), label = $('.display', pad), dots = [...pad.querySelectorAll('i')], range = $('input', el), out = $('output', el), cv = $('#check', el);
@@ -41,7 +41,7 @@ export function calibrate(ctx, name, usual, skip) {
       const t = player.positionAt(at); if (t < FIRST - 0.2 || at - last < 200) return; last = at;
       taps.push(t); pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 90);
       const n = taps.length - SKIP; dots[n - 1]?.classList.add('on'); label.textContent = n < 1 ? 'Good, keep going' : n < NEED ? `${NEED - n} more` : `Almost, ${MAX - taps.length} more at most`;
-      const r = solve(taps); if (!r || (!r.steady && taps.length < MAX)) return;
+      const r = solve(taps, most); if (!r || (!r.steady && taps.length < MAX)) return;
       const clear = r.usable; $('[data-rough]', el).hidden = clear;
       stage = 'check'; ms = clear ? r.ms : usual; $('[data-one]', el).hidden = true; $('[data-one]', el).style.display = 'none'; const two = $('[data-two]', el); two.hidden = false; two.style.display = 'grid'; set(ms);
     };

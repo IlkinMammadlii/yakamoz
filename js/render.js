@@ -62,8 +62,20 @@ export class TileView {
   laneAt(x) { const f = (x - this.x0) / this.lw, l = Math.max(0, Math.min(LANES - 1, Math.floor(f))); return { lane: l, frac: f - l }; }
   laneX(l) { return this.x0 + (l + 0.5) * this.lw; }
 
-  hit(note, grade, err) {
-    const f = this.fx[this.k++ % this.fx.length]; f.on = true; f.lane = note.lane; f.age = 0; f.grade = grade;
+  // The tile under a finger, with room around it for a thumb. now: the song time on the screen
+  noteAt(x, y, now, judge, fall) {
+    const { lane, frac } = this.laneAt(x), side = frac < 0.22 ? lane - 1 : frac > 0.78 ? lane + 1 : lane, speed = (this.line - this.top) / fall, room = this.th * 0.45; let best = null, bd = Infinity;
+    for (let i = judge.head; i < judge.notes.length; i++) {
+      const n = judge.notes[i], at = this.line - (n.t - now) * speed; if (at < this.top - this.th * 0.2) break; // still in the haze
+      if (n.state !== 0 || (n.lane !== lane && n.lane !== side)) continue;
+      const low = at + this.th * (1 - MARK), high = Math.min(at - this.th * MARK, n.end ? Math.max(this.top, this.line - (n.end - now) * speed) : Infinity); if (y > low + room || y < high - room) continue;
+      const d = Math.max(0, high - y, y - low) + (n.lane === lane ? 0 : this.th); if (d < bd) { best = n; bd = d; }
+    }
+    return best;
+  }
+
+  hit(note, grade, err, y = this.line) {
+    const f = this.fx[this.k++ % this.fx.length]; f.on = true; f.lane = note.lane; f.y = y; f.age = 0; f.grade = grade;
     this.say(grade, err); this.comboPop = 1; this.lanes[note.lane].glow = grade === 'good' ? 0.6 : 1;
   }
   say(grade, err = 0) { this.word.text = GRADE_TEXT[grade]; this.word.grade = grade; this.word.age = 0; this.word.err = err; }
@@ -94,12 +106,12 @@ export class TileView {
       const y = line - (n.t - now) * speed, x = x0 + n.lane * lw;
       const fade = Math.min(1, Math.max(0, (y - top + th * 0.4) / (th * 1.3)));
       if (n.end) {
-        const y0 = n.state === 1 ? line : y, y1 = Math.max(top, line - (n.end - now) * speed);
+        const y0 = n.state === 1 ? Math.min(y, line) : y, y1 = Math.max(top, line - (n.end - now) * speed);
         if (y1 < y0) {
           g.globalAlpha = (n.state === 3 ? 0.25 : 1) * Math.max(0.35, fade);
           g.fillStyle = this.body[n.state === 1 ? 1 : 0]; rr(g, x + 12, y1, lw - 24, y0 - y1, 12); g.fill();
           g.fillStyle = this.body[n.state === 1 ? 2 : 1]; rr(g, x + lw / 2 - 2, y1 + 8, 4, Math.max(0, y0 - y1 - 8), 2); g.fill();
-          if (n.state === 1) { g.globalAlpha = 0.5 + 0.2 * Math.sin(now * 14); const s = lw * 1.5; g.drawImage(sp.burst, x + lw / 2 - s / 2, line - s / 2, s, s); }
+          if (n.state === 1) { g.globalAlpha = 0.5 + 0.2 * Math.sin(now * 14); const s = lw * 1.5; g.drawImage(sp.burst, x + lw / 2 - s / 2, y0 - s / 2, s, s); }
         }
       }
       if (n.state === 1) continue;
@@ -111,7 +123,7 @@ export class TileView {
     for (const f of this.fx) {
       if (!f.on) continue;
       f.age += dt; const u = f.age / 0.38; if (u >= 1) { f.on = false; continue; }
-      const s = lw * (1.1 + u * (f.grade === 'perfect' ? 1.3 : 0.8)); g.globalAlpha = (1 - u) ** 1.6; g.drawImage(sp.burst, this.laneX(f.lane) - s / 2, line - s / 2, s, s);
+      const s = lw * (1.1 + u * (f.grade === 'perfect' ? 1.3 : 0.8)); g.globalAlpha = (1 - u) ** 1.6; g.drawImage(sp.burst, this.laneX(f.lane) - s / 2, f.y - s / 2, s, s);
     }
     g.globalAlpha = 1;
     this.hud(now, dt, judge, ui);
@@ -134,6 +146,7 @@ export class TileView {
       }
     }
     g.globalAlpha = 1;
+    if (ui.hint) { g.font = `500 ${Math.min(17, W / 23)}px Figtree, sans-serif`; put(ui.hint, cx, this.line + (this.H - this.line) * 0.55, this.cText); }
     if (ui.count) { g.fillStyle = this.cText; g.font = '300 96px Figtree, sans-serif'; g.fillText(ui.count, cx, this.H * 0.5); }
   }
 }

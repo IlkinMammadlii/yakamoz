@@ -14,7 +14,7 @@ export class Game {
     this.judge = new Judge(o.chart.notes, { strict: o.strict, onEvent: e => this.event(e) });
     this.fall = o.chart.fall / o.speed; this.pointers = new Map(); this.state = 'idle'; this.log = null;
     this.frame = this.frame.bind(this); this.down = this.down.bind(this); this.up = this.up.bind(this); this.cancel = this.cancel.bind(this); this.hide = this.hide.bind(this);
-    this.nextMoment = 0; this.ui = { count: 0 }; this.lastPress = -9; this.keep = [];
+    this.nextMoment = 0; this.ui = { count: 0, hint: o.hint || '' }; this.lastPress = -9; this.keep = [];
   }
 
   start(from = 0) {
@@ -66,12 +66,13 @@ export class Game {
     if (this.state !== 'playing' || this.autoplay) return;
     // e.timeStamp is when the finger landed, not when the browser got round to telling us
     const at = goodStamp(e.timeStamp), t = this.heard(at);
-    for (const p of e.changedTouches || [{ identifier: 'mouse', clientX: e.clientX, clientY: e.clientY }]) this.press(p.identifier, p.clientX, t);
+    for (const p of e.changedTouches || [{ identifier: 'mouse', clientX: e.clientX, clientY: e.clientY }]) this.press(p.identifier, p.clientX, t, p.clientY);
   }
-  press(id, x, t) {
+  press(id, x, t, y) {
     const { lane, frac } = this.view.laneAt(x);
     this.pointers.set(id, lane); this.view.lanes[lane].down++;
-    this.judge.press(lane, t, id, frac);
+    this.touchY = y; this.judge.advance(t - this.judge.late); // first, so that a tile that is over hides no other
+    this.judge.press(lane, t, id, frac, y === undefined ? null : this.view.noteAt(x, y, t + DISPLAY_LEAD + this.visual, this.judge, this.fall));
   }
   up(e) {
     if (e.type !== 'mouseup' && e.cancelable) e.preventDefault();
@@ -98,8 +99,8 @@ export class Game {
   event(e) {
     const v = this.view;
     if (e.type === 'hit') {
-      v.hit(e.note, e.grade, e.err);
-      this.scene.ripple(v.laneX(e.note.lane) / v.W, v.line / v.H, e.grade === 'perfect' ? 1 : 0.6);
+      const y = e.loose && e.note.t > e.t ? this.touchY ?? v.line : v.line; v.hit(e.note, e.grade, e.err, y); if (this.judge.errors.length >= 3) this.ui.hint = '';
+      this.scene.ripple(v.laneX(e.note.lane) / v.W, y / v.H, e.grade === 'perfect' ? 1 : 0.6);
       this.scene.pulse = Math.max(this.scene.pulse, 0.25); this.scene.bloom = Math.min(1.1, Math.max(this.scene.bloom, 0.1) + 0.02);
       if (this.haptics && navigator.vibrate) navigator.vibrate(e.note.pair ? 16 : 9);
       if (this.tick) this.tick();
