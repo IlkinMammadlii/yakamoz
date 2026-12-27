@@ -106,7 +106,7 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--tile); }
 
 .result { text-align: center; justify-items: center; }
 .result .num { font-size: 58px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
-.counts { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); } .counts b { display: block; font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; } .counts small { color: var(--soft); }
+.counts { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; } .counts b { display: block; font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; } .counts small { color: var(--soft); }
 .timing { width: 100%; height: 66px; display: block; }
 .result .btns { width: 100%; }
 .pads { flex: 1; min-height: 210px; border-radius: 26px; border: 1.5px solid color-mix(in srgb, var(--tile) 45%, transparent); display: grid; place-items: center; align-content: center; gap: 10px; touch-action: none; background: color-mix(in srgb, var(--mid) 40%, transparent); }

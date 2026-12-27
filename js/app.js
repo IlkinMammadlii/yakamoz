@@ -199,7 +199,7 @@ function songPage(cur) {
     if (b.dataset.level) { set.level = b.dataset.level; saveSet(); return songPage(cur); }
     const k = b.dataset.k;
     if (k === 'back') back();
-    if (k === 'mode') { set.strict = !set.strict; saveSet(); songPage(cur); toast(set.strict ? 'Strict: too many misses end the song' : 'Relaxed: the song always plays to the end'); }
+    if (k === 'mode') { set.strict = !set.strict; saveSet(); songPage(cur); toast(set.strict ? 'Strict: tap at the line, too many misses end the song' : 'Relaxed: tap the tiles anywhere on their way'); }
     if (k === 'device') { await chooseDevice(); songPage(cur); }
     if (k === 'more') songMenu(cur);
     if (k === 'play') { if (S.set.delays[S.set.device] === undefined) { audio().resume(); await tune(); if (S.set.delays[S.set.device] === undefined) return; } play(cur); }
@@ -276,9 +276,9 @@ async function play(cur, { watch = false } = {}) {
   const elScore = $('.score', hud), elLine = $('.line b', hud), elEnergy = $('.energy b', hud); let shown = -1, bar = -1, glow = -1;
   const delayNow = () => (set.delays[set.device] ?? DEVICES[set.device].guess) / 1000;
   const g = S.game = new Game({
-    ctx, scene, view, buffer, chart: cur.charts[level], analysis: a, latency: delayNow(), visual: set.visual / 1000, speed: set.speed, strict, haptics: set.haptics && !watch, tick: set.tick ? tickSound : null, hint: watch || set.taught ? '' : 'Tap each tile when it reaches the line',
+    ctx, scene, view, buffer, chart: cur.charts[level], analysis: a, latency: delayNow(), visual: set.visual / 1000, speed: set.speed, strict, haptics: set.haptics && !watch, tick: set.tick ? tickSound : null, hint: watch || set[strict ? 'knowsStrict' : 'knowsRelaxed'] ? '' : strict ? 'Tap each tile when it reaches the line' : 'Tap the tiles, no need to wait',
     onHud: (j, p) => { const v = j.score; if (!watch && v !== shown) { shown = v; elScore.textContent = v.toLocaleString('en'); } const q = Math.round(p * 400); if (q !== bar) { bar = q; elLine.style.transform = `scaleX(${p})`; } if (elEnergy && glow !== j.energy) { glow = j.energy; elEnergy.style.transform = `scaleX(${j.energy})`; } },
-    onEnd: async (r, errors) => { if (!watch && !set.taught && !r.failed && errors.length >= r.total / 2) { set.taught = true; saveSet(); } const end = watch ? null : {}; if (end) { S.finishing = end; app.inert = true; setTimeout(() => finished(end), 5000); } leave(); await done(); if (watch) { showPage(cur); return; } results(cur, r, errors, level, strict, Math.min(buffer.duration, Math.max(0, g.lastPos)), end);  },
+    onEnd: async (r, errors) => { if (!watch && !r.failed && r.counts.miss <= r.total / 2) { set[strict ? 'knowsStrict' : 'knowsRelaxed'] = true; saveSet(); } const end = watch ? null : {}; if (end) { S.finishing = end; app.inert = true; setTimeout(() => finished(end), 5000); } leave(); await done(); if (watch) { showPage(cur); return; } results(cur, r, errors, level, strict, Math.min(buffer.duration, Math.max(0, g.lastPos)), end);  },
   });
   g.autoplay = watch; window.__game = g; awake(); // __game: for the tests in tools/
   let ended = false, done; const closed = () => { if (ended) return; pausePanel(); return 'stay'; };
@@ -315,14 +315,14 @@ async function results(cur, r, errors, level, strict, seconds, end) {
   showPage(cur);
   const next = run && run.i + 1 < run.ids.length ? song(run.ids[run.i + 1]) : null, med = Math.round(r.medianError * 1000), spread = r.spread * 1000;
   // Steady but shifted taps mean that the calibration is slightly off, not the player.
-  const loose = r.offLine, shift = !loose && errors.length >= 30 && Math.abs(med) >= 12 && spread < 45 ? med : 0;
+  const shift = strict && errors.length >= 30 && Math.abs(med) >= 12 && spread < 45 ? med : 0;
   const k = await dialog(`<div class="result" style="display:grid;gap:14px"><h2>${r.failed ? 'The lantern went out' : ['Keep listening', 'A quiet start', 'Good', 'Lovely', 'Beautiful', 'Yakamoz!'][r.lights]}</h2><p>${esc(s.title)}, ${LEVEL_NAMES[level]}</p>${lights(r.lights, true)}
     <div class="num">${r.score.toLocaleString('en')}</div><p>${unsaved ? '<span class="err">Not saved: the phone is out of space.</span>' : isBest ? (previous ? `New best, before ${previous.score.toLocaleString('en')}` : 'Your first score here') : previous ? `Best ${previous.score.toLocaleString('en')}` : ''}</p>
-    <div class="counts">${['perfect', 'great', 'good', 'miss'].map(g => `<div><b>${r.counts[g]}</b><small>${g[0].toUpperCase()}${g.slice(1)}</small></div>`).join('')}</div>
-    <p>Longest run ${r.maxCombo} of ${r.total}</p><canvas class="timing" aria-hidden="true"></canvas>
-    <p class="note">${loose ? 'You often tapped away from the line. Tap when a tile reaches the line for Great and Perfect.' : errors.length ? (Math.abs(med) < 12 ? 'Your timing is centred.' : `You tapped ${Math.abs(med)} ms ${med > 0 ? 'late' : 'early'} on average.`) : ''}</p>
+    <div class="counts">${(strict ? ['perfect', 'great', 'good', 'miss'] : ['perfect', 'great', 'miss']).map(g => `<div><b>${r.counts[g]}</b><small>${g[0].toUpperCase()}${g.slice(1)}</small></div>`).join('')}</div>
+    <p>Longest run ${r.maxCombo} of ${r.total}</p>${!strict ? '' : '<canvas class="timing" aria-hidden="true"></canvas>'}
+    <p class="note">${strict && errors.length ? (Math.abs(med) < 12 ? 'Your timing is centred.' : `You tapped ${Math.abs(med)} ms ${med > 0 ? 'late' : 'early'} on average.`) : ''}</p>
     <div class="btns" style="display:grid;gap:8px">${shift ? `<button class="btn" data-k="fix">Shift the timing by ${Math.abs(shift)} ms</button>` : ''}${next ? `<button class="btn main" data-k="next">${icon('play')}Next: ${esc(next.title.length > 24 ? next.title.slice(0, 23) + '…' : next.title)}</button>` : ''}<button class="btn ${next ? '' : 'main'}" data-k="again">Play again</button><button class="btn quiet" data-k="ok">Done</button></div></div>`,
-  (el, done) => { drawTiming($('.timing', el), errors); el.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'fix') { const d = S.set.device; S.set.delays[d] = Math.max(-60, Math.min(DEVICES[d].most * 1000, (S.set.delays[d] ?? DEVICES[d].guess) + shift)); saveSet(); b.remove(); toast(`Timing is now ${S.set.delays[d]} ms`); return; } done(b.dataset.k); }; }, { full: true });
+  (el, done) => { if (strict) drawTiming($('.timing', el), errors); el.onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; if (b.dataset.k === 'fix') { const d = S.set.device; S.set.delays[d] = Math.max(-60, Math.min(DEVICES[d].most * 1000, (S.set.delays[d] ?? DEVICES[d].guess) + shift)); saveSet(); b.remove(); toast(`Timing is now ${S.set.delays[d]} ms`); return; } done(b.dataset.k); }; }, { full: true });
   if (k === 'again') play(cur);
   else if (k === 'next') await openSong(next.id, { ...run, i: run.i + 1, open: true });
   else render();

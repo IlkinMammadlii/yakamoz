@@ -11,8 +11,10 @@ export class Game {
   constructor(o) {
     Object.assign(this, o);
     this.player = new SongPlayer(o.ctx);
-    this.judge = new Judge(o.chart.notes, { strict: o.strict, onEvent: e => this.event(e) });
-    this.fall = o.chart.fall / o.speed; this.pointers = new Map(); this.state = 'idle'; this.log = null;
+    const v = o.view; v.easy = !o.strict; v.resize();
+    this.fall = o.chart.fall / o.speed * (o.strict ? 1 : 0.85); // relaxed tiles have a shorter way to their beat
+    this.judge = new Judge(o.chart.notes, { strict: o.strict, late: this.gone(), onEvent: e => this.event(e) });
+    this.pointers = new Map(); this.state = 'idle'; this.log = null;
     this.frame = this.frame.bind(this); this.down = this.down.bind(this); this.up = this.up.bind(this); this.cancel = this.cancel.bind(this); this.hide = this.hide.bind(this);
     this.nextMoment = 0; this.ui = { count: 0, hint: o.hint || '' }; this.lastPress = -9; this.keep = [];
   }
@@ -29,6 +31,8 @@ export class Game {
 
   play(from, lead) { this.player.play(this.buffer, from, lead, this.latency); this.state = 'playing'; this.resumeAt = lead ? from : null; }
 
+  gone() { return this.view.gone(this.fall) + Math.max(0, -this.visual); } // s from the beat until a tile has left the screen
+
   // Song time the player's finger or eye refers to.
   heard(at) { return this.player.positionAt(at); }
 
@@ -42,6 +46,7 @@ export class Game {
       const t = this.heard(now), seen = t + DISPLAY_LEAD + this.visual;
       if (this.resumeAt !== null && t >= this.resumeAt) this.resumeAt = null;
       this.ui.count = this.resumeAt !== null && t < this.resumeAt ? Math.min(3, Math.ceil((this.resumeAt - t) / 0.7)) : 0;
+      if (!this.strict) this.judge.late = Math.max(0.3, this.gone()); // the screen may have been turned
       if (this.autoplay) this.auto(t);
       if (!this.player.clock.still(now)) this.judge.update(t); // no misses while the sound is stuck
       const a = this.analysis, i = Math.max(0, Math.min(a.curve.length - 1, Math.floor(t * CURVE_RATE)));
@@ -81,7 +86,7 @@ export class Game {
   }
   // Android took the touch away (a call, the notification shade): not the player's doing.
   cancel(e) {
-    for (const p of e.changedTouches) { for (const n of this.judge.notes) if (n.state === 1 && n.pointer === p.identifier) this.judge.finishHold(n, n.end); this.lift(p.identifier, 0); }
+    for (const p of e.changedTouches) { for (const n of this.judge.notes) if (n.state === 1 && n.pointer === p.identifier) this.judge.finishHold(n, n.to); this.lift(p.identifier, 0); }
   }
   lift(id, t) {
     if (!this.pointers.has(id)) return;
@@ -99,7 +104,7 @@ export class Game {
   event(e) {
     const v = this.view;
     if (e.type === 'hit') {
-      const y = e.loose && e.note.t > e.t ? this.touchY ?? v.line : v.line; v.hit(e.note, e.grade, e.err, y); if (this.judge.errors.length >= 3) this.ui.hint = '';
+      const y = e.touched ? this.touchY : v.line; v.hit(e.note, e.grade, e.err, y); if (this.judge.errors.length + (this.strict ? 0 : this.judge.loose) >= 3) this.ui.hint = '';
       this.scene.ripple(v.laneX(e.note.lane) / v.W, y / v.H, e.grade === 'perfect' ? 1 : 0.6);
       this.scene.pulse = Math.max(this.scene.pulse, 0.25); this.scene.bloom = Math.min(1.1, Math.max(this.scene.bloom, 0.1) + 0.02);
       if (this.haptics && navigator.vibrate) navigator.vibrate(e.note.pair ? 16 : 9);
@@ -119,7 +124,7 @@ export class Game {
     if (this.state !== 'playing') return;
     this.player.stop(); this.pausedAt = Math.max(0, this.player.pos, this.resumeAt ?? 0); // pausing again in the run-in does not walk backwards
     this.state = 'paused';
-    for (const n of this.judge.notes) if (n.state === 1) this.judge.finishHold(n, n.end); // a pause never costs a held note
+    for (const n of this.judge.notes) if (n.state === 1) this.judge.finishHold(n, n.to); // a pause never costs a held note
     for (const id of [...this.pointers.keys()]) this.lift(id, this.pausedAt);
   }
   resume() {
@@ -127,7 +132,7 @@ export class Game {
     // Run in from a little earlier; tiles that were already judged stay judged.
     const want = this.pausedAt - 1.6; this.play(Math.max(0, want), Math.max(0, -want)); this.resumeAt = this.pausedAt; this.last = performance.now();
   }
-  finish() { if (this.state === 'done') return; this.state = 'done'; const failed = this.judge.failed; this.close(failed); this.onEnd(this.judge.result(), this.judge.errors); }
+  finish() { if (this.state === 'done') return; this.state = 'done'; const failed = this.judge.failed; if (!this.strict) { for (const n of this.judge.notes) if (n.state === 1) this.judge.finishHold(n, n.to); this.judge.advance(Infinity); } this.close(failed); this.onEnd(this.judge.result(), this.judge.errors); }
   close(keepRunning) {
     this.state = this.state === 'done' ? 'done' : 'closed'; this.lastPos = this.player.playing ? this.player.positionAt() : this.player.pos; this.player.dispose(); cancelAnimationFrame(this.raf);
     const el = this.view.cv; el.removeEventListener('touchstart', this.down); el.removeEventListener('touchend', this.up); el.removeEventListener('touchcancel', this.cancel); el.removeEventListener('mousedown', this.down);

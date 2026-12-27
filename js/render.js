@@ -24,7 +24,7 @@ export class TileView {
     const field = Math.min(this.W, 560);
     this.x0 = (this.W - field) / 2; this.lw = field / LANES;
     this.top = this.H * 0.3;                 // the horizon: tiles come from there
-    this.line = this.H * 0.815;              // where the mark of a tile is on time
+    this.line = this.H * (this.easy ? 0.66 : 0.815); // where a tile is on its beat; relaxed: where thumbs like to tap
     this.th = Math.max(56, Math.min(this.lw * 0.8, this.H * 0.088));
     if (this.theme) this.makeSprites();
   }
@@ -43,7 +43,7 @@ export class TileView {
       g.fillStyle = s; rr(g, pad, pad, w, h, 13); g.fill();
       g.lineWidth = 1.5; g.strokeStyle = css(rim, 0.9); rr(g, pad + 0.75, pad + 0.75, w - 1.5, h - 1.5, 12.5); g.stroke();
       // the bar marks the exact moment
-      g.fillStyle = css(mix(b, [0.1, 0.05, 0.1], 0.35), 0.6); rr(g, pad + w * 0.3, pad + h * MARK - 1.5, w * 0.4, 3, 1.5); g.fill();
+      if (!this.easy) { g.fillStyle = css(mix(b, [0.1, 0.05, 0.1], 0.35), 0.6); rr(g, pad + w * 0.3, pad + h * MARK - 1.5, w * 0.4, 3, 1.5); g.fill(); }
     });
     this.sp = {
       pad, w, h,
@@ -54,6 +54,7 @@ export class TileView {
     const g = this.g;
     this.bg = g.createLinearGradient(0, this.top - 20, 0, this.H); this.bg.addColorStop(0, css(t.deep, 0)); this.bg.addColorStop(0.25, css(t.deep, 0.42)); this.bg.addColorStop(1, css(t.deep, 0.62));
     this.beam = g.createLinearGradient(0, this.top, 0, this.H); this.beam.addColorStop(0, css(t.tile, 0)); this.beam.addColorStop(0.8, css(t.tile, 0.34)); this.beam.addColorStop(1, css(t.tile, 0.1));
+    const z = this.zone = g.createLinearGradient(0, this.line - this.th * 1.6, 0, this.line + this.th * 1.6); z.addColorStop(0, css(t.tile, 0)); z.addColorStop(0.5, css(t.tile, 0.1)); z.addColorStop(1, css(t.tile, 0));
     this.body = [css(mix(t.tile, t.edge, 0.4), 0.42), css(mix(t.tile, white, 0.3), 0.85), css(mix(t.edge, t.deep, 0.5), 0.3)];
     this.cText = css(mix(t.moon, white, 0.4)); this.cLine = css(mix(t.tile, white, 0.35), 0.85); this.cSep = css(t.moon, 0.1);
     this.cGrade = { perfect: css(mix(t.tile, white, 0.45)), great: css(mix(t.moon, white, 0.2)), good: css(mix(t.hor, white, 0.45)), miss: 'rgba(255,255,255,.55)' };
@@ -61,6 +62,9 @@ export class TileView {
 
   laneAt(x) { const f = (x - this.x0) / this.lw, l = Math.max(0, Math.min(LANES - 1, Math.floor(f))); return { lane: l, frac: f - l }; }
   laneX(l) { return this.x0 + (l + 0.5) * this.lw; }
+
+  // Seconds from the beat of a tile until it has left the screen
+  gone(fall) { return (this.H - this.line + this.th * MARK) * fall / (this.line - this.top); }
 
   // The tile under a finger, with room around it for a thumb. now: the song time on the screen
   noteAt(x, y, now, judge, fall) {
@@ -93,8 +97,9 @@ export class TileView {
     }
     g.fillStyle = this.cSep; for (let l = 0; l <= LANES; l++) g.fillRect(x0 + l * lw - 0.5, top + 10, 1, H - top);
     // tap line with a lantern in each lane
-    g.fillStyle = this.cLine; g.globalAlpha = 0.85; g.fillRect(x0, line - 1, lw * LANES, 2);
-    for (let l = 0; l < LANES; l++) { const L = this.lanes[l], r = 5 + 3 * Math.max(L.glow, L.down ? 0.8 : 0); g.beginPath(); g.arc(this.laneX(l), line, r, 0, 7); g.fill(); }
+    if (this.easy) { g.fillStyle = this.zone; g.fillRect(x0, line - th * 1.6, lw * LANES, th * 3.2); } // only a soft shine: nothing to wait for
+    else { g.fillStyle = this.cLine; g.globalAlpha = 0.85; g.fillRect(x0, line - 1, lw * LANES, 2); }
+    if (!this.easy) for (let l = 0; l < LANES; l++) { const L = this.lanes[l], r = 5 + 3 * Math.max(L.glow, L.down ? 0.8 : 0); g.beginPath(); g.arc(this.laneX(l), line, r, 0, 7); g.fill(); }
     g.globalAlpha = 1;
 
     const notes = judge.notes, ahead = now + fall * 1.08;
@@ -106,7 +111,8 @@ export class TileView {
       const y = line - (n.t - now) * speed, x = x0 + n.lane * lw;
       const fade = Math.min(1, Math.max(0, (y - top + th * 0.4) / (th * 1.3)));
       if (n.end) {
-        const y0 = n.state === 1 ? Math.min(y, line) : y, y1 = Math.max(top, line - (n.end - now) * speed);
+        const y0 = n.state === 1 ? (this.easy ? Math.max(top + th, line + n.err * speed) : Math.min(y, line)) : y, // held where it was tapped
+          y1 = Math.max(top, line - (n.end - now) * speed);
         if (y1 < y0) {
           g.globalAlpha = (n.state === 3 ? 0.25 : 1) * Math.max(0.35, fade);
           g.fillStyle = this.body[n.state === 1 ? 1 : 0]; rr(g, x + 12, y1, lw - 24, y0 - y1, 12); g.fill();
@@ -141,7 +147,7 @@ export class TileView {
     }
     if (w.age < 0.6) {
       g.globalAlpha = Math.min(1, (0.6 - w.age) * 4); g.font = '600 19px Figtree, sans-serif'; put(w.text, cx, y + 42, this.cGrade[w.grade]);
-      if (w.grade !== 'miss' && w.grade !== 'perfect') { // which side, so that the player can correct
+      if (!this.easy && w.grade !== 'miss' && w.grade !== 'perfect') { // which side, so that the player can correct
         g.font = '500 14px Figtree, sans-serif'; put(w.err < 0 ? 'early' : 'late', cx, y + 62, this.cGrade[w.grade]);
       }
     }
