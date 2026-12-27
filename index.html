@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Yakamoz</title>
+<meta name="description" content="A private rhythm game for your own songs.">
+<meta name="theme-color" content="#050b1c">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="tiles" aria-label="Playing field" hidden></canvas>
+<main id="app"></main>
+<div id="hud" hidden></div>
+<div id="layer"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input id="picker" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" hidden>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

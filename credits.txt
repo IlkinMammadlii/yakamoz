@@ -1,0 +1,40 @@
+Yakamoz
+
+Fonts
+Forum (Denis Masharov) and Figtree (Erik Kennedy), SIL Open Font License 1.1.
+The licence text is in fonts/OFL.txt.
+
+What the listening network learned from
+No recording is part of this app. The network was trained on:
+- VocalSet (Wilkins, Seetharaman, Wahl, Pardo), CC BY 4.0
+- Annotated VocalSet (note annotations), CC BY 4.0
+- backing music made for this app
+- the songs below from ccMixter, used under Creative Commons Attribution. Their voices were
+  separated with Demucs (MIT licence) and mixed anew for training.
+
+- ""Stop" (blue mix)" by Ghost_k, CC BY, ccmixter.org/files/Ghost_k/8721
+- "Parametaphoriquement" by gmz, CC BY 3.0, ccmixter.org/files/gmz/19367
+- "The Haunted Hotel" by SackJo22, CC BY 3.0, ccmixter.org/files/SackJo22/41323
+- "THIS IS OUR MUSIC (Thruewiddit mix)" by duckett, CC BY 3.0, ccmixter.org/files/duckett/15556
+- "Ave" by AlexBeroza, CC BY 3.0, ccmixter.org/files/AlexBeroza/34409
+- "Orc March" by basematic, CC BY 3.0, ccmixter.org/files/basematic/33579
+- "Auld Lang Syne" by VJ_Memes, CC BY 3.0, ccmixter.org/files/VJ_Memes/40622
+- "Romanes eunt Domus" by annabloom, CC BY 3.0, ccmixter.org/files/annabloom/33727
+- "Fading Things" by BarryMorgan, CC BY 3.0, ccmixter.org/files/BarryMorgan/29364
+- "I'm Not Sure" by mykleanthony, CC BY, ccmixter.org/files/mykleanthony/57918
+- "Sad Poetry in Your Notebook - Simple Hello" by KungFuFrijters, CC BY 3.0, ccmixter.org/files/KungFuFrijters/35722
+- "Waking Me Softly" by AirFlow, CC BY 3.0, ccmixter.org/files/AirFlow/60475
+- "Snowflake - Longing (Base Mode pres. Lunar Chillout Mix)" by lunarmusic, CC BY 3.0, ccmixter.org/files/lunarmusic/37560
+- "London Is Calling Lakritze Remix Ft. RadioNowhere, Khidir, AdmiralBob77 and" by Coruscate, CC BY 3.0, ccmixter.org/files/Coruscate/40488
+- "In Peace  (Venue Mix updated 5/13/12)" by salvatore_j, CC BY 3.0, ccmixter.org/files/salvatore_j/37145
+- "not strong enough" by billsals, CC BY 3.0, ccmixter.org/files/billsals/15574
+- "Slow Down Productions" by slowdownproductions, CC BY 3.0, ccmixter.org/files/slowdownproductions/18274
+- "Trancemutate" by Rataxes, CC BY 3.0, ccmixter.org/files/Rataxes/65705
+- "Love That Slumbers by cwbfoley (Stohgs Mix)" by stohgs, CC BY 3.0, ccmixter.org/files/stohgs/59699
+- "Don't Be Scared ft. Christine Autumn" by romancito, CC BY, ccmixter.org/files/romancito/50155
+- "Ophelia's Song" by Klaus_Neumaier, CC BY, ccmixter.org/files/Klaus_Neumaier/6647
+- "Dirtbag" by Robbero, CC BY, ccmixter.org/files/Robbero/59244
+- "Wack Biz (frippertronics mix)" by Zenboy1955, CC BY 3.0, ccmixter.org/files/Zenboy1955/65997
+- "Love & Remember (Lounge Remix)" by StillpointDigPr, CC BY 3.0, ccmixter.org/files/StillpointDigPr/48016
+
+Licences: creativecommons.org/licenses/by/3.0 and creativecommons.org/licenses/by/4.0
