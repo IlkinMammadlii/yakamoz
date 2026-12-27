@@ -110,8 +110,9 @@ input[type=range] { width: 100%; height: 40px; accent-color: var(--tile); }
 .timing { width: 100%; height: 66px; display: block; }
 .result .btns { width: 100%; }
 .pads { flex: 1; min-height: 210px; border-radius: 26px; border: 1.5px solid color-mix(in srgb, var(--tile) 45%, transparent); display: grid; place-items: center; align-content: center; gap: 10px; touch-action: none; background: color-mix(in srgb, var(--mid) 40%, transparent); }
+.pads * { pointer-events: none; }
 .pads.hit { background: color-mix(in srgb, var(--tile) 24%, var(--deep)); }
-.pads .dots { display: grid; grid-template-columns: repeat(8, 10px); gap: 9px; } .pads .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); } .pads .dots i.on { background: var(--tile); }
+.pads .dots { display: grid; grid-template-columns: repeat(6, 10px); gap: 9px; } .pads .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); } .pads .dots i.on { background: var(--tile); }
 #check { width: 100%; height: 250px; display: block; border-radius: 22px; background: rgba(0, 0, 0, .25); }
 #toast { position: fixed; z-index: 9; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 64px); margin: 0 auto; max-width: 520px; padding: 13px 18px; border-radius: 16px; background: #efe7d6; color: #1a1420; font-weight: 500; opacity: 0; transform: translateY(-12px); transition: .2s; pointer-events: none; }
 #toast.on { opacity: 1; transform: none; }

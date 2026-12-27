@@ -1,5 +1,5 @@
 // Keeps the whole app on the phone. Songs live in IndexedDB and never pass through here.
-const VERSION = 'c95353338f';
+const VERSION = '1daf15ff66';
 const FILES = ["./","credits.txt","fonts/OFL.txt","fonts/figtree-latin-ext.woff2","fonts/figtree-latin.woff2","fonts/forum-latin-ext.woff2","fonts/forum-latin.woff2","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","js/app.js","js/calibrate.js","js/clock.js","js/db.js","js/engine/analyze.js","js/engine/beats.js","js/engine/chart.js","js/engine/events.js","js/engine/features.js","js/engine/fft.js","js/engine/melody.js","js/engine/mood.js","js/engine/net.bin","js/engine/net.js","js/engine/util.js","js/game.js","js/importer.js","js/judge.js","js/render.js","js/scene.js","js/skyline.js","js/tags.js","js/tapmath.js","js/theme.js","js/ui.js","js/worker.js","manifest.webmanifest","style.css"];
 const CACHE = `yakamoz-${VERSION}`;
 self.addEventListener('install', e => {

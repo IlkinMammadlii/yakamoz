@@ -249,7 +249,7 @@ async function chooseDevice() {
   const k = await menu('Listening on', [...Object.entries(DEVICES).map(([id, d]) => ({ id, text: `${d.name[0].toUpperCase()}${d.name.slice(1)}${S.set.delays[id] !== undefined ? ` (${S.set.delays[id]} ms)` : ''}${S.set.device === id ? '  ✓' : ''}` })), { id: 'tune', text: 'Match the timing again', icon: 'edit' }]);
   if (k === 'tune') return tune(); if (k) { S.set.device = k; saveSet(); }
 }
-async function tune() { audio(); const ms = await calibrate(S.ctx, DEVICES[S.set.device].name); if (ms !== undefined) { S.set.delays[S.set.device] = ms; await saveSet(); toast(`Saved: ${ms} ms`); } return ms; }
+async function tune() { audio(); const d = DEVICES[S.set.device], ms = await calibrate(S.ctx, d.name, d.guess, S.set.delays[S.set.device] === undefined); if (ms !== undefined) { S.set.delays[S.set.device] = ms; await saveSet(); toast(`Saved: ${ms} ms`); } return ms; }
 let tickBuf = null;
 function tickSound() { const c = S.ctx; if (!tickBuf) { tickBuf = c.createBuffer(1, c.sampleRate * 0.03, c.sampleRate); const d = tickBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = 0.16 * Math.sin(i * 0.19) * Math.exp(-i / 180); } const s = c.createBufferSource(); s.buffer = tickBuf; s.connect(c.destination); s.start(); }
 
