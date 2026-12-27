@@ -9,11 +9,12 @@ import { themeFor, css, mix, NIGHT_COUNT } from './theme.js';
 import { LEVELS, makeChart } from './engine/chart.js';
 import { calibrate } from './calibrate.js';
 
+const BUILD = '6fcc0f27ef'; // tools/build.mjs writes the version here
 const LEVEL_NAMES = { calm: 'Calm', flow: 'Flow', wave: 'Wave', storm: 'Storm' };
 const DEVICES = { bluetooth: { name: 'Bluetooth headphones', guess: 220, most: 0.6 }, speaker: { name: 'phone speaker', guess: 60, most: 0.35 }, wired: { name: 'wired headphones', guess: 45, most: 0.35 } };
 const DEFAULTS = { device: 'bluetooth', delays: {}, visual: 0, speed: 1, haptics: true, tick: false, strict: false, level: 'flow', sort: 'new', light: false, lastSong: null };
 
-const S = { songs: [], lists: [], scores: new Map(), set: { ...DEFAULTS }, tab: 'songs', query: '', list: null, ctx: null, game: null };
+const S = { songs: [], lists: [], scores: new Map(), set: { ...DEFAULTS }, tab: 'songs', query: '', list: null, ctx: null, game: null, adding: 0 };
 const app = $('#app'), hud = $('#hud'), scene = new Scene($('#scene')), view = new TileView($('#tiles'));
 const song = id => S.songs.find(s => s.id === id);
 const saveSet = () => db.put('kv', S.set, 'settings').catch(() => {}); // a full phone must not stop the game
@@ -122,7 +123,7 @@ app.addEventListener('click', async e => {
 });
 
 const actions = {
-  add: () => $('#picker').click(), settings: () => settings(),
+  add: () => { S.picking = true; $('#picker').click(); }, settings: () => settings(),
   async sort() { const k = await menu('Sort songs', Object.entries(SORTS).map(([id, v]) => ({ id, text: v[0] + (S.set.sort === id ? '  ✓' : '') }))); if (k) { S.set.sort = k; saveSet(); render(); } },
   async newlist() { const name = await ask('New playlist', 'Name', '', 'Create'); if (!name) return; const l = { id: `l${Date.now()}`, name, created: Date.now(), songs: [] }; if (!await saveList(l)) return; S.lists.push(l); S.list = l.id; pushView(() => { S.list = null; render(); }); render(); if (S.songs.length) actions.fill(); },
   async fill() {
@@ -144,15 +145,19 @@ const actions = {
   playlist() { const l = S.lists.find(x => x.id === S.list), ids = l.songs.filter(id => song(id)?.status === 'ready'); if (ids.length) openSong(ids[0], { ids, i: 0 }); },
 };
 
+$('#picker').oncancel = () => { S.picking = false; };
 $('#picker').onchange = async e => {
-  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const files = [...e.target.files]; e.target.value = ''; S.picking = false; if (!files.length) return;
+  S.adding++; try { await addPicked(files); } finally { S.adding--; }
+};
+async function addPicked(files) {
   const r = await imp.addFiles(files, (i, n) => { if (n > 1) !S.game && toast(`Copying ${i} of ${n}`); });
   await reload(); if (!S.game) render();
   const parts = []; if (r.added.length) parts.push(`${r.added.length} song${r.added.length === 1 ? '' : 's'} added`); if (r.known.length) parts.push(`${r.known.length} already here`);
   if (r.failed.length) { toast(parts.join(', ') || 'Nothing added'); while (S.game || S.starting || $('#layer').firstChild) await new Promise(r => setTimeout(r, 500)); // never on top of a game
     await dialog(`<h2>${r.failed.length} file${r.failed.length === 1 ? '' : 's'} not added</h2><div class="note">${r.failed.slice(0, 30).map(f => `${esc(f.name)}: ${esc(f.why)}`).join('<br>')}</div><div class="btns"><button class="btn main">OK</button></div>`, (el, done) => { $('.btn', el).onclick = () => done(); }); }
   else toast(parts.join(', '));
-};
+}
 const stale = new Set();
 imp.onChange((type, id) => {
   if (S.game) return; // leaving the game reloads everything
@@ -355,12 +360,33 @@ async function settings() {
     <label class="set"><span>Tap sound<small>Comes late on Bluetooth, best with a cable or the speaker</small></span><input type="checkbox" data-c="tick" ${s.tick ? 'checked' : ''}></label>
     <label class="set"><span>Lighter graphics<small>Less battery, for warm evenings</small></span><input type="checkbox" data-c="light" ${s.light ? 'checked' : ''}></label>
     <p class="note">${S.songs.length} songs${est ? `, ${Math.round((est.usage || 0) / 1e6)} MB used of ${Math.round((est.quota || 0) / 1e9)} GB available` : ''}. ${kept ? 'The phone will keep them until you delete them.' : 'Install the app to the home screen so that the phone keeps them safely.'} ${offline ? 'The app works without internet.' : 'The app is not stored for use without internet yet; open it once more while online.'}</p>
-    <div class="btns"><button class="btn main" data-k="ok">Done</button><button class="btn quiet" data-k="credits">Credits and licences</button></div>`, (el, done) => {
+    <div class="btns"><button class="btn main" data-k="ok">Done</button><button class="btn quiet" data-k="credits">Credits and licences</button></div>
+    <p class="note" style="text-align:center">Version ${BUILD.slice(0, 4)}</p>`, (el, done) => {
     el.onclick = e => { const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k); };
     el.oninput = e => { const { r, c } = e.target.dataset; if (r) { s[r] = +e.target.value; $(`[data-o=${r}]`, el).textContent = r === 'speed' ? `${s.speed.toFixed(1)}×` : `${s.visual} ms`; } if (c) { s[c] = e.target.checked; if (c === 'light') layout(); } saveSet(); };
   });
   if (k === 'device') { await chooseDevice(); settings(); } if (k === 'tune') { await tune(); settings(); } if (k === 'credits') { await credits(); settings(); }
   if (S.view) render();
+}
+
+// ---- updates ----
+// A new version is fetched while the app is open and shown as soon as nothing would be interrupted:
+// on the plain library page, untouched for a moment, with no song being added or prepared.
+// Otherwise it is there at the next start.
+function updates() {
+  const sw = navigator.serviceWorker; if (!sw || location.protocol === 'file:') return;
+  let mine = !!sw.controller, timer = 0, touched = 0, just = false;
+  try { just = !!sessionStorage.getItem('updated'); sessionStorage.removeItem('updated'); } catch { /* only for the message */ }
+  if (just) toast('Yakamoz has been updated');
+  for (const e of ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointerup', 'keydown', 'input', 'visibilitychange']) addEventListener(e, () => { touched = performance.now(); }, { capture: true, passive: true });
+  const free = () => !document.hidden && performance.now() - touched > 3000 && !S.game && !S.starting && !S.finishing && !S.opening && !S.picking && !S.adding && !S.view && !S.list && !S.query && !$('#layer').firstChild && !imp.progress.size;
+  const renew = () => { if (!free()) return; clearInterval(timer); try { sessionStorage.setItem('updated', '1'); } catch { /* only for the message */ } location.reload(); };
+  const outdated = () => { if (!timer) timer = setInterval(renew, 1000); };
+  sw.addEventListener('controllerchange', () => { if (mine) outdated(); mine = true; }); // the first one is the app being stored, not an update
+  // Another open copy may have brought the new version while this page was starting.
+  const check = async () => { const k = (await caches.keys()).filter(x => x.startsWith('yakamoz-')); if (k.length && !k.includes(`yakamoz-${BUILD}`) && !just && BUILD !== 'dev') outdated(); };
+  sw.register('sw.js').then(check).catch(e => console.warn('sw', e));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then(r => r?.update()).catch(() => {}); }); // phones bring the app back without starting it
 }
 
 // ---- start ----
@@ -372,7 +398,7 @@ async function start() {
   catch (e) { console.error(e); app.innerHTML = '<div class="empty" style="margin:auto"><div class="display">The storage is closed</div>This browser window does not allow saving. Open the app in a normal window, not a private one.</div>'; return; }
   const l = song(S.set.lastSong); setTheme(l ? themeOf(l) : themeFor('yakamoz', null, 2)); layout(); render(); requestAnimationFrame(menuLoop);
   document.fonts?.ready.then(() => { if (!S.game) render(); });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
+  updates();
   imp.resumeUnfinished();
 }
 start();
